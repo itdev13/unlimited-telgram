@@ -72,7 +72,7 @@ function renderInstallSuccessPage({ alreadyCompleted = false } = {}) {
     <div class="steps">
       <h3>How to open the app</h3>
       <div class="step"><span class="n">1</span><span class="t">Open your sub-account dashboard</span></div>
-      <div class="step"><span class="n">2</span><span class="t">Find <b>${APP_NAME}</b> in the left navigation menu</span></div>
+      <div class="step"><span class="n">2</span><span class="t">Find <b>Telegram</b> in the left navigation menu</span></div>
       <div class="step"><span class="n">3</span><span class="t">Click to launch and start connecting Telegram</span></div>
     </div>
 
