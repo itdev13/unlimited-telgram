@@ -16,11 +16,7 @@ const APPS = [
     btnText: 'text-blue-700',
     btnHover: 'hover:bg-blue-50',
     descText: 'text-blue-50',
-    icon: (
-      <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
-      </svg>
-    ),
+    logo: '/exportkit-icon.svg',
   },
   {
     key: 'helmdesk',
@@ -35,11 +31,7 @@ const APPS = [
     btnText: 'text-purple-700',
     btnHover: 'hover:bg-violet-50',
     descText: 'text-violet-50',
-    icon: (
-      <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-      </svg>
-    ),
+    logo: '/helmdesk-icon.svg',
   },
 ];
 
@@ -63,8 +55,8 @@ export default function CrossPromoBanner() {
             <div className="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-white/10 blur-2xl" />
 
             <div className="relative flex items-start gap-3 flex-1 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur-sm flex items-center justify-center flex-shrink-0">
-                {app.icon}
+              <div className="w-11 h-11 rounded-xl overflow-hidden ring-1 ring-white/30 shadow-sm flex-shrink-0 bg-white/10">
+                <img src={app.logo} alt={`${app.name} logo`} className="w-full h-full object-cover" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
