@@ -1,7 +1,7 @@
 {
   "name": "telegram-connector-v2-backend",
   "version": "2.0.0",
-  "description": "Telegram Connector v2 — multi-bot/multi-phone GHL integration with subscription billing",
+  "description": "Telegram Unlimited v2 — multi-bot/multi-phone GHL integration with subscription billing",
   "scripts": {
     "start": "node src/main.js",
     "start:dev": "node --watch src/main.js",

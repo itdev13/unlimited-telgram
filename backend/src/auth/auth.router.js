@@ -1,7 +1,7 @@
 const { Router } = require('express');
 const { formatError } = require('../utils/format-error');
 
-const APP_NAME = 'Telegram Connector';
+const APP_NAME = 'Telegram Unlimited';
 const LOGO_URL = `${process.env.BACKEND_URL || ''}/logo.jpg`;
 
 const PAGE_HEAD = (title) => `<meta charset="utf-8" />

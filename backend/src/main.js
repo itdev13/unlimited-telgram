@@ -195,7 +195,7 @@ async function bootstrap() {
   process.on('SIGTERM', shutdown);
 
   const port = process.env.PORT || 3015;
-  app.listen(port, () => console.log(`Telegram Connector v2 running on port ${port}`));
+  app.listen(port, () => console.log(`Telegram Unlimited v2 running on port ${port}`));
 }
 
 bootstrap().catch((err) => {

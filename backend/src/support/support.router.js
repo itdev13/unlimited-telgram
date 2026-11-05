@@ -66,7 +66,7 @@ function createSupportRouter(ssoMiddleware) {
       console.log(`Support ticket received from ${escapeHtml(email)} (${locationId || '-'})`);
 
       const emailHtml = `
-        <h2>New Support Ticket — Telegram Connector</h2>
+        <h2>New Support Ticket — Telegram Unlimited</h2>
         <hr/>
         <p><strong>From:</strong> ${escapeHtml(name || 'Not provided')}</p>
         <p><strong>Email:</strong> ${escapeHtml(email)}</p>
@@ -86,7 +86,7 @@ function createSupportRouter(ssoMiddleware) {
       await transporter.sendMail({
         from: email,
         to: supportTo,
-        subject: `[Telegram Connector Support] ${subject}`,
+        subject: `[Telegram Unlimited Support] ${subject}`,
         html: emailHtml,
         attachments,
       });
