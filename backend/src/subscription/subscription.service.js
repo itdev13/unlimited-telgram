@@ -205,11 +205,17 @@ class SubscriptionService {
    * separately (not yet paying).
    */
   async getRevenueStats() {
+    const Installation = require('../schemas/installation.schema');
+    const TrialLedger = require('../schemas/trial-ledger.schema');
+
+    // Only "live" subscriptions (active/trialing/past_due) count toward revenue; canceled
+    // ones (uninstalled) are excluded. We still report install counts separately below.
     const subs = await Subscription.find({
       status: { $in: ['active', 'trialing', 'past_due'] },
     }).select('status planName priceUsd').lean();
 
     const stats = {
+      // Paying + pipeline (live subscriptions)
       activeCount: 0,
       trialingCount: 0,
       pastDueCount: 0,
@@ -238,7 +244,28 @@ class SubscriptionService {
     }
 
     stats.estimatedArr = stats.estimatedMrr * 12;
-    stats.note = 'Estimated gross from app records; GHL holds authoritative revenue (after its share).';
+
+    // ── Install funnel (from installations + subscriptions + trial ledger) ──
+    // Installations are SOFT-deleted on uninstall (status flips to 'uninstalled', the row is
+    // kept as a tombstone for clean reinstall), so we count by status rather than row count.
+    const [activeInstalls, uninstalled, canceledSubs, trialsEver] = await Promise.all([
+      Installation.countDocuments({ status: 'active' }),
+      Installation.countDocuments({ status: 'uninstalled' }),
+      Subscription.countDocuments({ status: 'canceled' }),
+      TrialLedger.countDocuments({}), // every location that has EVER started a trial
+    ]);
+
+    stats.installs = {
+      active: activeInstalls, // currently installed
+      uninstalled, // soft-deleted (tombstones)
+      total: activeInstalls + uninstalled,
+      canceledSubscriptions: canceledSubs,
+      trialsEverStarted: trialsEver, // abuse-proof ledger; never cleared on uninstall
+    };
+
+    stats.note =
+      'Estimated gross from app records; GHL holds authoritative revenue (after its share). ' +
+      'MRR counts active subs only; canceled/uninstalled are excluded from revenue but shown under installs.';
     return stats;
   }
 
