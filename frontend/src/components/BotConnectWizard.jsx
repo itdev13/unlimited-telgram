@@ -4,9 +4,11 @@ import { Card, Button, Input } from './ui';
 import { Bot, Check, ExternalLink, ArrowRight } from './Icons';
 
 const STEPS = [
-  { n: '1', t: 'Open BotFather', d: 'Message @BotFather on Telegram and send /newbot.' },
-  { n: '2', t: 'Name your bot', d: 'Pick a display name and a username ending in "bot".' },
-  { n: '3', t: 'Copy the token', d: 'BotFather replies with an API token — paste it below.' },
+  { n: '1', t: 'Open Telegram', d: 'Search for "@BotFather" and start a chat.' },
+  { n: '2', t: 'Create a new bot', d: 'Send /newbot and follow the prompts.' },
+  { n: '3', t: 'Choose a name', d: 'Give your bot a display name (e.g., "Acme Support").' },
+  { n: '4', t: 'Choose a username', d: 'Pick a unique username ending in "bot".' },
+  { n: '5', t: 'Copy the token', d: 'BotFather will send you a token — paste it below.' },
 ];
 
 /**
@@ -68,6 +70,11 @@ export default function BotConnectWizard({ locationId, ssoPayload, onBack, onCon
                 </li>
               ))}
             </ol>
+            <div className="mt-4 pt-3 border-t border-slate-100 text-[12.5px] text-slate-500">
+              Already have a bot? Message{' '}
+              <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#1784b8] hover:text-[#0f6a97]">@BotFather</a>{' '}
+              and send <code className="px-1 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11.5px]">/mybots</code>.
+            </div>
             <a
               href="https://t.me/BotFather"
               target="_blank"
