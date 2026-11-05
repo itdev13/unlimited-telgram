@@ -7,6 +7,7 @@ import ConnectionsPanel from './components/ConnectionsPanel';
 import PlansPanel from './components/PlansPanel';
 import WorkflowsPanel from './components/WorkflowsPanel';
 import SupportPanel from './components/SupportPanel';
+import CrossPromoBanner from './components/CrossPromoBanner';
 import { Loader, Alert } from './components/Icons';
 
 const TABS = [
@@ -132,6 +133,11 @@ export default function App() {
           {tab === 'workflows' && <WorkflowsPanel />}
           {tab === 'plans' && <PlansPanel plans={plans} sub={sub} />}
           {tab === 'support' && <SupportPanel user={user} ssoPayload={ssoPayload} />}
+        </div>
+
+        {/* Cross-promo for our other GHL apps */}
+        <div className="pt-2">
+          <CrossPromoBanner />
         </div>
       </div>
     </Shell>

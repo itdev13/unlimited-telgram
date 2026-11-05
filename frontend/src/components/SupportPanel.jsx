@@ -4,7 +4,7 @@ import { Card, Button, Input } from './ui';
 import { Life, Clock, ArrowRight, Check, Alert, Plus, Trash, Copy } from './Icons';
 
 const CALENDAR_URL = 'https://calendar.app.google/crZcAddPma9veEK48';
-const WHATSAPP_URL = 'https://chat.whatsapp.com/Go5WODTAXAf2ZeCfpBI6bG?s=sw&p=a&mlu=4&ilr=4';
+const WHATSAPP_URL = 'https://chat.whatsapp.com/J1isMEA7kuv1xHCj8hY9Jt?s=cl&p=a&iam=2';
 const WHATSAPP_COMMUNITY = 'Telegram Unlimited Community'; // community/group name shown in the banner
 const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 

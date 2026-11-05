@@ -198,6 +198,50 @@ class SubscriptionService {
     }
   }
 
+  /**
+   * Revenue snapshot from our own subscription records. NOTE: this is an ESTIMATE of gross
+   * MRR — GHL collects the actual money and takes a revenue share, so the authoritative
+   * figures live in the GHL Marketplace billing dashboard. Trialing subs are counted
+   * separately (not yet paying).
+   */
+  async getRevenueStats() {
+    const subs = await Subscription.find({
+      status: { $in: ['active', 'trialing', 'past_due'] },
+    }).select('status planName priceUsd').lean();
+
+    const stats = {
+      activeCount: 0,
+      trialingCount: 0,
+      pastDueCount: 0,
+      estimatedMrr: 0, // sum of priceUsd for ACTIVE subs only (paying)
+      byPlan: {},
+      currency: 'USD',
+    };
+
+    for (const s of subs) {
+      const name = s.planName || 'Unknown';
+      const price = Number(s.priceUsd) || 0;
+      if (!stats.byPlan[name]) stats.byPlan[name] = { active: 0, trialing: 0, pastDue: 0, mrr: 0, priceUsd: price };
+
+      if (s.status === 'active') {
+        stats.activeCount++;
+        stats.estimatedMrr += price;
+        stats.byPlan[name].active++;
+        stats.byPlan[name].mrr += price;
+      } else if (s.status === 'trialing') {
+        stats.trialingCount++;
+        stats.byPlan[name].trialing++;
+      } else if (s.status === 'past_due') {
+        stats.pastDueCount++;
+        stats.byPlan[name].pastDue++;
+      }
+    }
+
+    stats.estimatedArr = stats.estimatedMrr * 12;
+    stats.note = 'Estimated gross from app records; GHL holds authoritative revenue (after its share).';
+    return stats;
+  }
+
   // List all plans (for the Plans page), flagging the current one and including the GHL
   // deep-link the user should be sent to when they click Choose/Switch plan.
   async listPlans(locationId) {
