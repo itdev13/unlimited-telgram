@@ -28,7 +28,7 @@ const APPS = [
     name: 'HelmDesk',
     tagline: 'White-label helpdesk & tickets',
     badge: 'White-label',
-    desc: 'Turn every inbound SMS, Email, WhatsApp, Live Chat, FB & IG message into a tracked ticket — SLA, Kanban, routing & a branded client portal. Resell as your own.',
+    desc: 'Turn every inbound SMS, Email, WhatsApp, Live Chat, FB & IG message into a tracked ticket — SLA, Kanban, routing & a branded client portal. Embed the chat widget & contact form on your own site. Resell as your own.',
     href: 'https://marketplace.gohighlevel.com/integration/6a42b01a904c53a589aae692',
     grad: 'from-[#6d28d9] via-[#7c3aed] to-[#c026d3]',
     glow: 'shadow-[0_10px_34px_-10px_rgba(124,58,237,0.65)]',
