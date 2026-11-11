@@ -1,10 +1,12 @@
 import { Clock, Lock, Spark, ArrowRight } from './Icons';
+import { useT } from '../i18n/I18nContext';
 
 /**
  * Shows trial countdown, or a subscribe/past-due prompt. `sub` is the subscription status
  * object from GET /subscription/status. `onViewPlans` switches to the Plans tab.
  */
 export default function SubscriptionBanner({ sub, onViewPlans }) {
+  const t = useT();
   if (!sub) return null;
 
   // Trialing — friendly countdown.
@@ -19,17 +21,17 @@ export default function SubscriptionBanner({ sub, onViewPlans }) {
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-[14px] font-bold text-slate-900">
-              {d > 0 ? `${d} day${d === 1 ? '' : 's'} left in your free trial` : 'Your trial ends today'}
+              {d > 0 ? (d === 1 ? t('subBanner.trialDay', { days: d }) : t('subBanner.trialDays', { days: d })) : t('subBanner.trialEndsToday')}
             </div>
             <p className="text-[12.5px] text-slate-500 mt-0.5">
-              Enjoying {sub.plan?.name || 'the app'}? Your plan continues automatically after the trial.
+              {t('subBanner.trialContinues', { plan: sub.plan?.name || t('subBanner.theApp') })}
             </p>
           </div>
           <button
             onClick={onViewPlans}
             className="shrink-0 inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-slate-900 text-white text-[13px] font-semibold hover:bg-slate-800 transition-colors"
           >
-            View plans <ArrowRight size={15} />
+            {t('subBanner.viewPlans')} <ArrowRight size={15} />
           </button>
         </div>
       </div>
@@ -47,19 +49,19 @@ export default function SubscriptionBanner({ sub, onViewPlans }) {
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-[14px] font-bold text-slate-900">
-              {pastDue ? 'Payment needed to resume' : 'Subscribe to activate'}
+              {pastDue ? t('subBanner.paymentNeeded') : t('subBanner.subscribeToActivate')}
             </div>
             <p className="text-[12.5px] text-slate-600 mt-0.5">
               {pastDue
-                ? 'Your last payment failed. Update billing to keep messages syncing.'
-                : 'Choose a plan to connect bots & phones and sync Telegram with your CRM.'}
+                ? t('subBanner.paymentFailed')
+                : t('subBanner.choosePlan')}
             </p>
           </div>
           <button
             onClick={onViewPlans}
             className="shrink-0 inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-slate-900 text-white text-[13px] font-semibold hover:bg-slate-800 transition-colors"
           >
-            <Spark size={15} /> See plans
+            <Spark size={15} /> {t('subBanner.seePlans')}
           </button>
         </div>
       </div>

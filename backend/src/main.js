@@ -135,7 +135,7 @@ async function bootstrap() {
 
   app.use('/auth', createAuthRouter(authService));
   app.use('/subscription', createSubscriptionRouter(subscriptionService));
-  app.use('/connections', createConnectionsRouter(connectionService, gramJsService, ssoMiddleware));
+  app.use('/connections', createConnectionsRouter(connectionService, gramJsService, ssoMiddleware, ghlService));
   app.use('/settings', createSettingsRouter(connectionService, subscriptionService, ssoMiddleware));
 
   // Log EVERY incoming webhook request at the edge (before the router/signature guard), so

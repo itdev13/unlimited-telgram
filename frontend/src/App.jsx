@@ -9,12 +9,13 @@ import WorkflowsPanel from './components/WorkflowsPanel';
 import SupportPanel from './components/SupportPanel';
 import CrossPromoBanner from './components/CrossPromoBanner';
 import { Loader, Alert } from './components/Icons';
+import { useT, useI18n } from './i18n/I18nContext';
 
 const TABS = [
-  { id: 'connections', label: 'Connections' },
-  { id: 'workflows', label: 'Automations' },
-  { id: 'plans', label: 'Plans' },
-  { id: 'support', label: 'Support' },
+  { id: 'connections', labelKey: 'app.tabConnections' },
+  { id: 'workflows', labelKey: 'app.tabAutomations' },
+  { id: 'plans', labelKey: 'app.tabPlans' },
+  { id: 'support', labelKey: 'app.tabSupport' },
 ];
 
 function Shell({ children }) {
@@ -24,6 +25,7 @@ function Shell({ children }) {
 }
 
 function LoadingState() {
+  const t = useT();
   return (
     <Shell>
       <div className="flex flex-col items-center justify-center min-h-[420px] gap-4 animate-fade-in">
@@ -31,7 +33,7 @@ function LoadingState() {
           <img src="/logo.jpg" alt="Telegram Unlimited" className="w-full h-full object-cover" />
         </div>
         <div className="flex items-center gap-2 text-slate-500">
-          <Loader size={18} /> <span className="text-[14px] font-medium">Connecting…</span>
+          <Loader size={18} /> <span className="text-[14px] font-medium">{t('app.connecting')}</span>
         </div>
       </div>
     </Shell>
@@ -39,14 +41,15 @@ function LoadingState() {
 }
 
 function ErrorState({ message }) {
+  const t = useT();
   return (
     <Shell>
       <div className="flex flex-col items-center justify-center min-h-[420px] gap-3 text-center animate-fade-in">
         <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-500 flex items-center justify-center"><Alert size={24} /></div>
-        <div className="text-[15px] font-semibold text-slate-900">Something went wrong</div>
+        <div className="text-[15px] font-semibold text-slate-900">{t('app.errorTitle')}</div>
         <p className="text-[13px] text-slate-500 max-w-xs">{message}</p>
         <button onClick={() => window.location.reload()} className="mt-2 h-10 px-5 rounded-xl bg-slate-900 text-white text-[13px] font-semibold hover:bg-slate-800">
-          Refresh
+          {t('common.refresh')}
         </button>
       </div>
     </Shell>
@@ -54,6 +57,7 @@ function ErrorState({ message }) {
 }
 
 export default function App() {
+  const { t, applyDetectedLang } = useI18n();
   const { user, loading: ssoLoading, error: ssoError, ssoPayload } = useSso();
   const [tab, setTab] = useState('connections');
   const [state, setState] = useState('loading'); // loading | error | ready
@@ -74,16 +78,32 @@ export default function App() {
       setPlans(Array.isArray(planList) ? planList : []);
       setState('ready');
     } catch (err) {
-      setErrorMsg(err.message || 'Could not load your account.');
+      setErrorMsg(err.message || t('app.loadError'));
       setState('error');
     }
-  }, [user, ssoPayload]);
+  }, [user, ssoPayload, t]);
 
   useEffect(() => {
     if (ssoLoading) return;
     if (ssoError) { setErrorMsg(ssoError); setState('error'); return; }
     if (user) load();
   }, [user, ssoLoading, ssoError, load]);
+
+  // Auto-pick the UI language from the CRM sub-account's locale (unless the user
+  // already chose one). Best-effort and non-blocking.
+  useEffect(() => {
+    if (ssoLoading || ssoError || !user?.locationId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await api.call('GET', `/connections/${user.locationId}/locale`, ssoPayload);
+        if (!cancelled && res?.data?.lang) applyDetectedLang(res.data.lang);
+      } catch {
+        /* ignore — browser-language detection already applied as fallback */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user, ssoLoading, ssoError, ssoPayload, applyDetectedLang]);
 
   if (ssoLoading || state === 'loading') return <LoadingState />;
   if (state === 'error') return <ErrorState message={errorMsg} />;
@@ -104,15 +124,15 @@ export default function App() {
 
         {/* Tabs */}
         <div className="flex items-center gap-1 p-1 bg-slate-100/80 rounded-xl w-fit">
-          {TABS.map((t) => (
+          {TABS.map((item) => (
             <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
+              key={item.id}
+              onClick={() => setTab(item.id)}
               className={`relative h-9 px-4 rounded-lg text-[13.5px] font-semibold transition-all ${
-                tab === t.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                tab === item.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
               }`}
             >
-              {t.label}
+              {t(item.labelKey)}
             </button>
           ))}
         </div>

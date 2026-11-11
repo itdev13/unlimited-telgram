@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { API_BASE } from '../api';
+import { useT } from '../i18n/I18nContext';
 import { Card, Button, Input } from './ui';
 import { Life, Clock, ArrowRight, Check, Alert, Plus, Trash, Copy } from './Icons';
 
@@ -9,6 +10,7 @@ const WHATSAPP_COMMUNITY = 'Telegram Unlimited Community'; // community/group na
 const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 export default function SupportPanel({ user, ssoPayload }) {
+  const t = useT();
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [files, setFiles] = useState([]);
   const [previews, setPreviews] = useState([]);
@@ -31,15 +33,15 @@ export default function SupportPanel({ user, ssoPayload }) {
   const onEmail = (e) => {
     const email = e.target.value;
     setForm({ ...form, email });
-    setEmailErr(email && !validEmail(email) ? 'Please enter a valid email address' : '');
+    setEmailErr(email && !validEmail(email) ? t('support.emailInvalid') : '');
   };
 
   const onFiles = (e) => {
     const sel = Array.from(e.target.files || []);
-    if (files.length + sel.length > 5) { alert('Maximum 5 images allowed'); return; }
+    if (files.length + sel.length > 5) { alert(t('support.maxImages')); return; }
     const valid = sel.filter((f) => {
-      if (f.size > 5 * 1024 * 1024) { alert(`${f.name} exceeds 5MB`); return false; }
-      if (!f.type.startsWith('image/')) { alert(`${f.name} is not an image`); return false; }
+      if (f.size > 5 * 1024 * 1024) { alert(t('support.fileTooLarge', { name: f.name })); return false; }
+      if (!f.type.startsWith('image/')) { alert(t('support.fileNotImage', { name: f.name })); return false; }
       return true;
     });
     setFiles([...files, ...valid]);
@@ -54,8 +56,8 @@ export default function SupportPanel({ user, ssoPayload }) {
 
   const submit = async () => {
     setResult(null);
-    if (!form.email || !validEmail(form.email)) return setEmailErr('Please enter a valid email address');
-    if (!form.subject.trim() || !form.message.trim()) return setResult({ ok: false, msg: 'Subject and message are required.' });
+    if (!form.email || !validEmail(form.email)) return setEmailErr(t('support.emailInvalid'));
+    if (!form.subject.trim() || !form.message.trim()) return setResult({ ok: false, msg: t('support.subjectMessageRequired') });
     setSubmitting(true);
     try {
       const fd = new FormData();
@@ -73,12 +75,12 @@ export default function SupportPanel({ user, ssoPayload }) {
         body: fd,
       });
       const data = await res.json();
-      if (!res.ok || data.success === false) throw new Error(data.error || data.message || 'Failed to submit');
-      setResult({ ok: true, msg: data.message || 'Ticket submitted — we’ll get back to you soon!' });
+      if (!res.ok || data.success === false) throw new Error(data.error || data.message || t('support.submitFailed'));
+      setResult({ ok: true, msg: data.message || t('support.submitSuccess') });
       setForm({ name: '', email: '', subject: '', message: '' });
       setFiles([]); setPreviews([]);
     } catch (err) {
-      setResult({ ok: false, msg: err.message || 'Failed to submit support ticket.' });
+      setResult({ ok: false, msg: err.message || t('support.submitFailedTicket') });
     } finally {
       setSubmitting(false);
     }
@@ -92,8 +94,8 @@ export default function SupportPanel({ user, ssoPayload }) {
           <Life size={24} />
         </div>
         <div>
-          <h2 className="text-[18px] font-extrabold text-slate-900 tracking-tight">Support</h2>
-          <p className="text-[13px] text-slate-500">Need help? Send us a message and we'll get back to you.</p>
+          <h2 className="text-[18px] font-extrabold text-slate-900 tracking-tight">{t('support.title')}</h2>
+          <p className="text-[13px] text-slate-500">{t('support.subtitle')}</p>
         </div>
       </div>
 
@@ -104,21 +106,21 @@ export default function SupportPanel({ user, ssoPayload }) {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[14px] font-bold text-slate-900">Priority WhatsApp support</span>
+            <span className="text-[14px] font-bold text-slate-900">{t('support.whatsappTitle')}</span>
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-white ring-1 ring-emerald-200 rounded-full px-2 py-0.5">
               {WHATSAPP_COMMUNITY}
             </span>
           </div>
-          <div className="text-[12.5px] text-slate-500 mt-0.5">Included on every plan — join our community for instant help.</div>
+          <div className="text-[12.5px] text-slate-500 mt-0.5">{t('support.whatsappDesc')}</div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={copyLink}
-            title="Copy invite link"
+            title={t('support.copyInviteLink')}
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-white text-slate-600 text-[13px] font-medium ring-1 ring-slate-200 hover:ring-slate-300 hover:text-slate-800 transition-all"
           >
             {copied ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
-            {copied ? 'Copied' : 'Copy link'}
+            {copied ? t('support.copied') : t('support.copyLink')}
           </button>
           <a
             href={WHATSAPP_URL}
@@ -126,7 +128,7 @@ export default function SupportPanel({ user, ssoPayload }) {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#25D366] text-white text-[13px] font-semibold hover:brightness-105 transition-all shadow-[0_6px_18px_-6px_rgba(37,211,102,0.6)]"
           >
-            Join now
+            {t('support.joinNow')}
           </a>
         </div>
       </div>
@@ -142,26 +144,26 @@ export default function SupportPanel({ user, ssoPayload }) {
           <Clock size={22} />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-[14px] font-bold text-slate-900">Prefer a live call?</div>
-          <div className="text-[12.5px] text-slate-500">Book a time and we'll walk through setup together.</div>
+          <div className="text-[14px] font-bold text-slate-900">{t('support.callTitle')}</div>
+          <div className="text-[12.5px] text-slate-500">{t('support.callDesc')}</div>
         </div>
         <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#1784b8] shrink-0">
-          Schedule <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" />
+          {t('support.schedule')} <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" />
         </span>
       </a>
 
       {/* Ticket form */}
       <Card className="p-5">
         <div className="space-y-4">
-          <Input label="Your Name (optional)" placeholder="John Doe" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <Input label="Email Address *" type="email" placeholder="you@email.com" value={form.email} onChange={onEmail} error={emailErr} />
-          <Input label="Subject *" placeholder="What do you need help with?" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
+          <Input label={t('support.nameLabel')} placeholder={t('support.namePlaceholder')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <Input label={t('support.emailLabel')} type="email" placeholder="you@email.com" value={form.email} onChange={onEmail} error={emailErr} />
+          <Input label={t('support.subjectLabel')} placeholder={t('support.subjectPlaceholder')} value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
 
           <label className="block">
-            <span className="block text-[13px] font-semibold text-slate-700 mb-1.5">Message *</span>
+            <span className="block text-[13px] font-semibold text-slate-700 mb-1.5">{t('support.messageLabel')}</span>
             <textarea
               rows={5}
-              placeholder="Describe your issue or question in detail…"
+              placeholder={t('support.messagePlaceholder')}
               value={form.message}
               onChange={(e) => setForm({ ...form, message: e.target.value })}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 ring-focus resize-y"
@@ -171,7 +173,7 @@ export default function SupportPanel({ user, ssoPayload }) {
           {/* Attachments */}
           <div>
             <span className="block text-[13px] font-semibold text-slate-700 mb-1.5">
-              Attachments <span className="text-slate-400 font-normal">(optional — max 5 images, 5MB each)</span>
+              {t('support.attachments')} <span className="text-slate-400 font-normal">{t('support.attachmentsHint')}</span>
             </span>
             <div className="flex flex-wrap gap-2.5">
               {previews.map((src, i) => (
@@ -191,7 +193,7 @@ export default function SupportPanel({ user, ssoPayload }) {
                   className="w-20 h-20 rounded-xl border-2 border-dashed border-slate-300 text-slate-400 hover:border-[#229ED9] hover:text-[#229ED9] flex flex-col items-center justify-center gap-1 transition-colors"
                 >
                   <Plus size={18} />
-                  <span className="text-[11px] font-medium">Upload</span>
+                  <span className="text-[11px] font-medium">{t('support.upload')}</span>
                 </button>
               )}
               <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={onFiles} />
@@ -205,7 +207,7 @@ export default function SupportPanel({ user, ssoPayload }) {
           )}
 
           <Button className="w-full" onClick={submit} loading={submitting}>
-            {!submitting && <Check size={17} />} Submit Support Ticket
+            {!submitting && <Check size={17} />} {t('support.submitButton')}
           </Button>
         </div>
       </Card>
@@ -216,7 +218,7 @@ export default function SupportPanel({ user, ssoPayload }) {
           <Life size={18} />
         </div>
         <p className="text-[13px] text-slate-600 flex-1">
-          Prefer to email us directly? Reach us at{' '}
+          {t('support.emailDirect')}{' '}
           <a href="mailto:binduchowdary856@gmail.com" className="font-semibold text-[#1784b8] hover:text-[#0f6a97]">
             binduchowdary856@gmail.com
           </a>

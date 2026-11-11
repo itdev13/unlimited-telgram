@@ -8,7 +8,7 @@ const rateLimit = require('express-rate-limit');
  *
  * All routes are behind the SSO middleware (identity + locationId match).
  */
-function createConnectionsRouter(connectionService, gramJsService, ssoMiddleware) {
+function createConnectionsRouter(connectionService, gramJsService, ssoMiddleware, ghlService) {
   const router = Router();
 
   router.use(ssoMiddleware);
@@ -36,6 +36,17 @@ function createConnectionsRouter(connectionService, gramJsService, ssoMiddleware
       res.json({ success: true, data });
     } catch (error) {
       sendError(res, error);
+    }
+  });
+
+  // GET /connections/:locationId/locale → { lang: 'ru'|null }
+  // The sub-account's preferred UI language, derived from the CRM location's locale.
+  router.get('/:locationId/locale', async (req, res) => {
+    try {
+      const lang = ghlService ? await ghlService.getLocationLocale(req.params.locationId) : null;
+      res.json({ success: true, data: { lang: lang || null } });
+    } catch {
+      res.json({ success: true, data: { lang: null } });
     }
   });
 
@@ -115,6 +126,51 @@ function createConnectionsRouter(connectionService, gramJsService, ssoMiddleware
     }
     try {
       const result = await gramJsService.submit2FA(req.params.locationId, password);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  // ── QR login ──────────────────────────────────────────
+  // POST /connections/:locationId/phone/qr/start — issue a QR login token
+  router.post('/:locationId/phone/qr/start', phoneAuthLimiter, async (req, res) => {
+    try {
+      const result = await gramJsService.startQrLogin(req.params.locationId);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  // GET /connections/:locationId/phone/qr/status — poll for scan/acceptance
+  router.get('/:locationId/phone/qr/status', async (req, res) => {
+    try {
+      const result = await gramJsService.getQrStatus(req.params.locationId);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  // POST /connections/:locationId/phone/qr/2fa { password }
+  router.post('/:locationId/phone/qr/2fa', async (req, res) => {
+    const { password } = req.body;
+    if (!password || typeof password !== 'string') {
+      return res.status(400).json({ success: false, error: 'password is required and must be a string' });
+    }
+    try {
+      const result = await gramJsService.submitQrPassword(req.params.locationId, password);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  // POST /connections/:locationId/phone/qr/cancel — abandon a pending QR login
+  router.post('/:locationId/phone/qr/cancel', async (req, res) => {
+    try {
+      const result = await gramJsService.cancelQrLogin(req.params.locationId);
       res.json({ success: true, data: result });
     } catch (error) {
       sendError(res, error);

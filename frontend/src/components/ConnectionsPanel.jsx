@@ -5,6 +5,7 @@ import BotConnectWizard from './BotConnectWizard';
 import PhoneConnectWizard from './PhoneConnectWizard';
 import { Modal, Card, Button, SectionTitle, Badge } from './ui';
 import { Bot, Phone, Plus, Lock, Trash } from './Icons';
+import { useT } from '../i18n/I18nContext';
 
 function LimitHint({ used, limit, label }) {
   const unlimited = limit >= 9999;
@@ -16,6 +17,7 @@ function LimitHint({ used, limit, label }) {
 }
 
 export default function ConnectionsPanel({ locationId, ssoPayload, connections, plan, entitled, onChanged, onViewPlans }) {
+  const t = useT();
   const [wizard, setWizard] = useState(null); // null | 'bot' | 'phone'
   const [disconnect, setDisconnect] = useState(null); // { type, conn }
   const [busy, setBusy] = useState(false);
@@ -59,7 +61,7 @@ export default function ConnectionsPanel({ locationId, ssoPayload, connections, 
             {title}
             {canAdd && <Plus size={15} className="text-slate-400 group-hover:text-[#229ED9] transition-colors" />}
           </div>
-          <div className="text-[12px] text-slate-500">{canAdd ? desc : (entitled ? 'Plan limit reached — upgrade to add more' : 'Subscribe to add connections')}</div>
+          <div className="text-[12px] text-slate-500">{canAdd ? desc : (entitled ? t('conn.limitReached') : t('conn.subscribeToAdd'))}</div>
         </div>
         <LimitHint used={used} limit={limit} label={label} />
       </div>
@@ -92,40 +94,40 @@ export default function ConnectionsPanel({ locationId, ssoPayload, connections, 
     <div className="space-y-6">
       {/* Bots */}
       <section>
-        <SectionTitle count={bots.length} countTone="tg">Bots</SectionTitle>
+        <SectionTitle count={bots.length} countTone="tg">{t('conn.botsTitle')}</SectionTitle>
         <div className="grid gap-3 stagger">
           {bots.map((b) => (
             <ConnectionCard key={b.id} type="bot" conn={b} onDisconnect={(conn) => setDisconnect({ type: 'bot', conn })} />
           ))}
           <AddTile
             icon={<Bot size={20} />}
-            title="Add a bot"
-            desc="Connect a Telegram bot via BotFather token"
+            title={t('conn.addBotTitle')}
+            desc={t('conn.addBotDesc')}
             canAdd={canAddBot}
             onAdd={() => setWizard('bot')}
             used={used}
             limit={limit}
-            label="accounts"
+            label={t('conn.accounts')}
           />
         </div>
       </section>
 
       {/* Phones */}
       <section>
-        <SectionTitle count={phones.length} countTone="green">Phone Accounts</SectionTitle>
+        <SectionTitle count={phones.length} countTone="green">{t('conn.phonesTitle')}</SectionTitle>
         <div className="grid gap-3 stagger">
           {phones.map((p) => (
             <ConnectionCard key={p.id} type="phone" conn={p} onDisconnect={(conn) => setDisconnect({ type: 'phone', conn })} />
           ))}
           <AddTile
             icon={<Phone size={20} />}
-            title="Add a phone"
-            desc="Link a Telegram account by phone number"
+            title={t('conn.addPhoneTitle')}
+            desc={t('conn.addPhoneDesc')}
             canAdd={canAddPhone}
             onAdd={() => setWizard('phone')}
             used={used}
             limit={limit}
-            label="accounts"
+            label={t('conn.accounts')}
           />
         </div>
       </section>
@@ -136,13 +138,13 @@ export default function ConnectionsPanel({ locationId, ssoPayload, connections, 
           <div className="w-11 h-11 rounded-xl bg-red-50 text-red-500 flex items-center justify-center mb-3">
             <Trash size={20} />
           </div>
-          <h3 className="text-[16px] font-bold text-slate-900">Disconnect this {disconnect?.type}?</h3>
+          <h3 className="text-[16px] font-bold text-slate-900">{t('conn.disconnectConfirmTitle', { type: disconnect?.type })}</h3>
           <p className="text-[13px] text-slate-500 mt-1.5">
-            New Telegram messages from this {disconnect?.type} will stop syncing to your CRM. You can reconnect anytime.
+            {t('conn.disconnectConfirmBody', { type: disconnect?.type })}
           </p>
           <div className="flex justify-end gap-2.5 mt-5">
-            <Button variant="ghost" onClick={() => setDisconnect(null)}>Keep it</Button>
-            <Button variant="danger" loading={busy} onClick={doDisconnect}>Disconnect</Button>
+            <Button variant="ghost" onClick={() => setDisconnect(null)}>{t('conn.keepIt')}</Button>
+            <Button variant="danger" loading={busy} onClick={doDisconnect}>{t('conn.disconnect')}</Button>
           </div>
         </Card>
       </Modal>

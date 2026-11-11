@@ -1,34 +1,35 @@
 import { SectionTitle } from './ui';
+import { useT } from '../i18n/I18nContext';
 
 const TRIGGERS = [
-  ['💬', 'New Message Received', 'Any message from a bot or phone contact'],
-  ['🚀', 'New Subscriber', 'First-time contact on a bot or phone'],
-  ['⌨️', 'Bot Command', '/start, /help, or custom commands'],
-  ['📎', 'Media Received', 'Photo, video, or document'],
-  ['🔄', 'Contact Reactivated', 'Replies after 7+ days of silence'],
-  ['⚠️', 'Message Failed', 'Outbound delivery failed'],
-  ['🔘', 'Button Clicked', 'Taps an inline keyboard button'],
-  ['✏️', 'Message Edited', 'Edits a message they sent'],
-  ['➕', 'Member Joined', 'Someone joins a managed group'],
-  ['➖', 'Member Left', 'Someone leaves a group'],
-  ['🚫', 'Bot Blocked', 'A contact blocks your bot'],
-  ['✅', 'Bot Unblocked', 'A contact unblocks your bot'],
+  ['💬', 'workflows.trigNewMessageName', 'workflows.trigNewMessageDesc'],
+  ['🚀', 'workflows.trigNewSubscriberName', 'workflows.trigNewSubscriberDesc'],
+  ['⌨️', 'workflows.trigBotCommandName', 'workflows.trigBotCommandDesc'],
+  ['📎', 'workflows.trigMediaReceivedName', 'workflows.trigMediaReceivedDesc'],
+  ['🔄', 'workflows.trigReactivatedName', 'workflows.trigReactivatedDesc'],
+  ['⚠️', 'workflows.trigMessageFailedName', 'workflows.trigMessageFailedDesc'],
+  ['🔘', 'workflows.trigButtonClickedName', 'workflows.trigButtonClickedDesc'],
+  ['✏️', 'workflows.trigMessageEditedName', 'workflows.trigMessageEditedDesc'],
+  ['➕', 'workflows.trigMemberJoinedName', 'workflows.trigMemberJoinedDesc'],
+  ['➖', 'workflows.trigMemberLeftName', 'workflows.trigMemberLeftDesc'],
+  ['🚫', 'workflows.trigBotBlockedName', 'workflows.trigBotBlockedDesc'],
+  ['✅', 'workflows.trigBotUnblockedName', 'workflows.trigBotUnblockedDesc'],
 ];
 
 const ACTIONS = [
-  ['📤', 'Send Message', 'Text to a contact'],
-  ['🔘', 'Send with Buttons', 'Inline keyboard message'],
-  ['📱', 'Send via Phone', 'Send as your account'],
-  ['👥', 'Send to Group', 'Text or file to a group'],
-  ['😀', 'React with Emoji', 'React to a message'],
-  ['↗️', 'Forward Message', 'Forward to another chat'],
-  ['📌', 'Pin Message', 'Pin in a chat or group'],
-  ['✏️', 'Edit Message', 'Edit a sent message'],
-  ['🗑️', 'Delete Message', 'Delete a message'],
-  ['🔗', 'Generate Invite Link', 'Group/channel invite'],
-  ['🛡️', 'Edit Group Permissions', 'Set group defaults'],
-  ['🚪', 'Remove from Group', 'Kick a member'],
-  ['☑️', 'Answer Callback', 'Acknowledge a button tap'],
+  ['📤', 'workflows.actSendMessageName', 'workflows.actSendMessageDesc'],
+  ['🔘', 'workflows.actSendButtonsName', 'workflows.actSendButtonsDesc'],
+  ['📱', 'workflows.actSendPhoneName', 'workflows.actSendPhoneDesc'],
+  ['👥', 'workflows.actSendGroupName', 'workflows.actSendGroupDesc'],
+  ['😀', 'workflows.actReactEmojiName', 'workflows.actReactEmojiDesc'],
+  ['↗️', 'workflows.actForwardName', 'workflows.actForwardDesc'],
+  ['📌', 'workflows.actPinName', 'workflows.actPinDesc'],
+  ['✏️', 'workflows.actEditName', 'workflows.actEditDesc'],
+  ['🗑️', 'workflows.actDeleteName', 'workflows.actDeleteDesc'],
+  ['🔗', 'workflows.actInviteLinkName', 'workflows.actInviteLinkDesc'],
+  ['🛡️', 'workflows.actGroupPermsName', 'workflows.actGroupPermsDesc'],
+  ['🚪', 'workflows.actRemoveGroupName', 'workflows.actRemoveGroupDesc'],
+  ['☑️', 'workflows.actAnswerCallbackName', 'workflows.actAnswerCallbackDesc'],
 ];
 
 function Item({ emoji, name, desc, tone }) {
@@ -47,24 +48,25 @@ function Item({ emoji, name, desc, tone }) {
 }
 
 export default function WorkflowsPanel() {
+  const t = useT();
   return (
     <div className="space-y-7">
       <div className="rounded-2xl p-4 bg-gradient-to-r from-[#eaf7fe] to-[#f5fbff] border border-[#cdebfa] text-[13px] text-slate-600">
-        <span className="font-semibold text-slate-800">Unlimited workflow automation.</span>{' '}
-        Build CRM workflows with {TRIGGERS.length} triggers and {ACTIONS.length} actions — no per-execution fees.
+        <span className="font-semibold text-slate-800">{t('workflows.bannerTitle')}</span>{' '}
+        {t('workflows.bannerBody', { triggers: TRIGGERS.length, actions: ACTIONS.length })}
       </div>
 
       <section>
-        <SectionTitle count={TRIGGERS.length} countTone="green">Triggers</SectionTitle>
+        <SectionTitle count={TRIGGERS.length} countTone="green">{t('workflows.triggersTitle')}</SectionTitle>
         <div className="grid sm:grid-cols-2 gap-3">
-          {TRIGGERS.map(([e, n, d]) => <Item key={n} emoji={e} name={n} desc={d} tone="bg-emerald-500" />)}
+          {TRIGGERS.map(([e, n, d]) => <Item key={n} emoji={e} name={t(n)} desc={t(d)} tone="bg-emerald-500" />)}
         </div>
       </section>
 
       <section>
-        <SectionTitle count={ACTIONS.length} countTone="tg">Actions</SectionTitle>
+        <SectionTitle count={ACTIONS.length} countTone="tg">{t('workflows.actionsTitle')}</SectionTitle>
         <div className="grid sm:grid-cols-2 gap-3">
-          {ACTIONS.map(([e, n, d]) => <Item key={n} emoji={e} name={n} desc={d} tone="bg-[#229ED9]" />)}
+          {ACTIONS.map(([e, n, d]) => <Item key={n} emoji={e} name={t(n)} desc={t(d)} tone="bg-[#229ED9]" />)}
         </div>
       </section>
     </div>

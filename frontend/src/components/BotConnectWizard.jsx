@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { api } from '../api';
 import { Card, Button, Input } from './ui';
 import { Bot, Check, ExternalLink, ArrowRight } from './Icons';
+import { useT } from '../i18n/I18nContext';
 
 const STEPS = [
-  { n: '1', t: 'Open Telegram', d: 'Search for "@BotFather" and start a chat.' },
-  { n: '2', t: 'Create a new bot', d: 'Send /newbot and follow the prompts.' },
-  { n: '3', t: 'Choose a name', d: 'Give your bot a display name (e.g., "Acme Support").' },
-  { n: '4', t: 'Choose a username', d: 'Pick a unique username ending in "bot".' },
-  { n: '5', t: 'Copy the token', d: 'BotFather will send you a token — paste it below.' },
+  { n: '1', titleKey: 'botWiz.step1Title', descKey: 'botWiz.step1Desc' },
+  { n: '2', titleKey: 'botWiz.step2Title', descKey: 'botWiz.step2Desc' },
+  { n: '3', titleKey: 'botWiz.step3Title', descKey: 'botWiz.step3Desc' },
+  { n: '4', titleKey: 'botWiz.step4Title', descKey: 'botWiz.step4Desc' },
+  { n: '5', titleKey: 'botWiz.step5Title', descKey: 'botWiz.step5Desc' },
 ];
 
 /**
@@ -16,6 +17,7 @@ const STEPS = [
  * onBack returns to the list; onConnected fires after a successful connect.
  */
 export default function BotConnectWizard({ locationId, ssoPayload, onBack, onConnected }) {
+  const t = useT();
   const [token, setToken] = useState('');
   const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,7 +25,7 @@ export default function BotConnectWizard({ locationId, ssoPayload, onBack, onCon
 
   const connect = async () => {
     setError('');
-    if (!token.trim()) return setError('Paste your bot token to continue.');
+    if (!token.trim()) return setError(t('botWiz.errNoToken'));
     setBusy(true);
     try {
       const data = await api.call('POST', `/connections/${locationId}/bot`, ssoPayload, {
@@ -32,7 +34,7 @@ export default function BotConnectWizard({ locationId, ssoPayload, onBack, onCon
       });
       onConnected?.(data);
     } catch (err) {
-      setError(err.message || 'Could not connect the bot.');
+      setError(err.message || t('botWiz.errConnectFailed'));
     } finally {
       setBusy(false);
     }
@@ -42,7 +44,7 @@ export default function BotConnectWizard({ locationId, ssoPayload, onBack, onCon
     <div className="animate-fade-up">
       {/* Breadcrumb / back */}
       <button onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-800 mb-4">
-        <ArrowRight size={15} className="rotate-180" /> Back to connections
+        <ArrowRight size={15} className="rotate-180" /> {t('botWiz.backToConnections')}
       </button>
 
       <Card className="overflow-hidden">
@@ -51,8 +53,8 @@ export default function BotConnectWizard({ locationId, ssoPayload, onBack, onCon
             <Bot size={22} />
           </div>
           <div>
-            <h2 className="text-[16px] font-bold text-slate-900">Connect a Telegram Bot</h2>
-            <p className="text-[12.5px] text-slate-500">Customers message your branded bot; chats appear in your CRM.</p>
+            <h2 className="text-[16px] font-bold text-slate-900">{t('botWiz.connectTitle')}</h2>
+            <p className="text-[12.5px] text-slate-500">{t('botWiz.connectSubtitle')}</p>
           </div>
         </div>
 
@@ -64,16 +66,16 @@ export default function BotConnectWizard({ locationId, ssoPayload, onBack, onCon
                 <li key={s.n} className="flex gap-3">
                   <span className="shrink-0 w-6 h-6 rounded-full bg-slate-900 text-white text-[12px] font-bold flex items-center justify-center">{s.n}</span>
                   <div>
-                    <div className="text-[13.5px] font-semibold text-slate-800">{s.t}</div>
-                    <div className="text-[12.5px] text-slate-500">{s.d}</div>
+                    <div className="text-[13.5px] font-semibold text-slate-800">{t(s.titleKey)}</div>
+                    <div className="text-[12.5px] text-slate-500">{t(s.descKey)}</div>
                   </div>
                 </li>
               ))}
             </ol>
             <div className="mt-4 pt-3 border-t border-slate-100 text-[12.5px] text-slate-500">
-              Already have a bot? Message{' '}
+              {t('botWiz.alreadyHaveBot')}{' '}
               <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#1784b8] hover:text-[#0f6a97]">@BotFather</a>{' '}
-              and send <code className="px-1 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11.5px]">/mybots</code>.
+              {t('botWiz.andSend')} <code className="px-1 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11.5px]">/mybots</code>.
             </div>
             <a
               href="https://t.me/BotFather"
@@ -81,30 +83,30 @@ export default function BotConnectWizard({ locationId, ssoPayload, onBack, onCon
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#1784b8] hover:text-[#0f6a97] mt-4"
             >
-              Open @BotFather <ExternalLink size={13} />
+              {t('botWiz.openBotFather')} <ExternalLink size={13} />
             </a>
           </div>
 
           {/* Right: form */}
           <div className="space-y-3">
             <Input
-              label="Bot Token"
+              label={t('botWiz.tokenLabel')}
               placeholder="123456789:AaBbCc-DdEeFf..."
               value={token}
               onChange={(e) => setToken(e.target.value)}
               error={error}
             />
             <Input
-              label="Label (optional)"
-              placeholder="e.g. Support Bot"
+              label={t('botWiz.labelLabel')}
+              placeholder={t('botWiz.labelPlaceholder')}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              hint="Helps you tell connections apart."
+              hint={t('botWiz.labelHint')}
             />
             <div className="flex items-center justify-end gap-2.5 pt-2">
-              <Button variant="ghost" onClick={onBack}>Cancel</Button>
+              <Button variant="ghost" onClick={onBack}>{t('botWiz.cancel')}</Button>
               <Button onClick={connect} loading={busy}>
-                {!busy && <Check size={17} />} Connect Bot
+                {!busy && <Check size={17} />} {t('botWiz.connectBot')}
               </Button>
             </div>
           </div>
