@@ -1,6 +1,6 @@
 /**
  * Cross-promo for our other GHL marketplace apps, shown inside Telegram Unlimited.
- * ExportKit + HelmDesk, side by side on md+, stacked on mobile. Premium v2 styling.
+ * ExportKit + HelpDesk, side by side on md+, stacked on mobile. Premium v2 styling.
  */
 import { useT } from '../i18n/I18nContext';
 
@@ -23,7 +23,7 @@ const APPS = [
   {
     key: 'helmdesk',
     emoji: '🎧',
-    name: 'HelmDesk',
+    name: 'HelpDesk',
     taglineKey: 'promo.helmdeskTagline',
     badgeKey: 'promo.helmdeskBadge',
     descKey: 'promo.helmdeskDesc',
@@ -33,7 +33,7 @@ const APPS = [
     btnText: 'text-purple-700',
     btnHover: 'hover:bg-violet-50',
     descText: 'text-violet-50',
-    logo: '/helmdesk-icon.svg',
+    logo: '/helpdesk-icon.svg',
   },
 ];
 
