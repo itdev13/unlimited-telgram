@@ -808,7 +808,7 @@ class GramJsService {
       });
       if (already) return;
 
-      const messageText = message.text || message.message || '';
+      let messageText = message.text || message.message || '';
       const installation = await Installation.findOne({ locationId });
       if (!installation) return;
 
@@ -817,13 +817,54 @@ class GramJsService {
       const ghlContactId = await this.contactMapping.getGhlContactId?.(locationId, chatIdNum);
       const mappingContactId = ghlContactId || null;
 
-      // Reflect the agent's reply in the GHL conversation (best-effort).
-      if (mappingContactId && messageText) {
+      // Special content (location/contact/poll/venue) has no text and isn't a downloadable
+      // file — describe it so it doesn't sync as a blank entry. Mirrors the inbound path.
+      if (!messageText) {
+        const special = this._describeSpecialMedia(message.media);
+        if (special) messageText = special;
+      }
+
+      // Media the agent sent from the native app (voice notes, images, documents, …).
+      // Without this, media replies were silently dropped — only text synced. Download
+      // and upload to GHL so the attachment persists, exactly like the inbound path.
+      const attachments = [];
+      if (mappingContactId) {
+        const mediaInfo = this._describeMedia(message.media);
+        if (mediaInfo?.sticker) {
+          if (!messageText) messageText = `${mediaInfo.emoji || ''} (sticker)`.trim();
+        } else if (mediaInfo) {
+          try {
+            const buffer = await this.connectionManager.downloadMedia(connectionId, message.media);
+            if (buffer) {
+              attachments.push(
+                await persistAttachment(this.ghlService, {
+                  locationId,
+                  contactId: mappingContactId,
+                  buffer,
+                  filename: mediaInfo.filename,
+                  mimeType: mediaInfo.mimeType,
+                }),
+              );
+            }
+          } catch (err) {
+            console.warn(`[AgentReply] Failed to download media for ${locationId}: ${err.message}`);
+          }
+          if (attachments.length === 0) {
+            const note = `[${mediaInfo.label} — could not be loaded]`;
+            messageText = messageText ? `${messageText}\n${note}` : note;
+          }
+        }
+      }
+
+      // Reflect the agent's reply in the GHL conversation (best-effort). Sync when there's
+      // text OR media — previously text-only, which dropped media replies entirely.
+      if (mappingContactId && (messageText || attachments.length > 0)) {
         try {
           await this.ghlService.addOutboundMessage(locationId, {
             conversationProviderId: installation.conversationProviderId || process.env.GHL_CONVERSATION_PROVIDER_ID,
             contactId: mappingContactId,
-            message: messageText,
+            message: messageText || undefined,
+            attachments: attachments.length > 0 ? attachments : undefined,
             altId: String(chatIdNum),
           });
         } catch (err) {
