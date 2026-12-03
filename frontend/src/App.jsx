@@ -7,12 +7,14 @@ import ConnectionsPanel from './components/ConnectionsPanel';
 import PlansPanel from './components/PlansPanel';
 import WorkflowsPanel from './components/WorkflowsPanel';
 import SupportPanel from './components/SupportPanel';
+import HowItWorksPanel from './components/HowItWorksPanel';
 import CrossPromoBanner from './components/CrossPromoBanner';
 import { Loader, Alert } from './components/Icons';
 import { useT, useI18n } from './i18n/I18nContext';
 
 const TABS = [
   { id: 'connections', labelKey: 'app.tabConnections' },
+  { id: 'howto', labelKey: 'app.tabHowItWorks' },
   { id: 'workflows', labelKey: 'app.tabAutomations' },
   { id: 'plans', labelKey: 'app.tabPlans' },
   { id: 'support', labelKey: 'app.tabSupport' },
@@ -150,6 +152,7 @@ export default function App() {
               onViewPlans={() => setTab('plans')}
             />
           )}
+          {tab === 'howto' && <HowItWorksPanel />}
           {tab === 'workflows' && <WorkflowsPanel />}
           {tab === 'plans' && <PlansPanel plans={plans} sub={sub} />}
           {tab === 'support' && <SupportPanel user={user} ssoPayload={ssoPayload} />}

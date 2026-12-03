@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How the Telegram Connector works</title>
+<style>
+  /* ────────────────────────────────────────────────────────────────
+     Telegram Message Connector — in-app explainer.
+     Self-contained: no build step, no external requests, no fonts to
+     fetch. Drop into an <iframe> anywhere in the app.
+     Palette matches frontend/src/index.css (--color-tg etc).
+     ──────────────────────────────────────────────────────────────── */
+  :root {
+    --tg: #229ED9;
+    --tg-dark: #1784b8;
+    --tg-light: #e8f6fd;
+    --ink: #0f172a;
+    --ink-soft: #475569;
+    --muted: #94a3b8;
+    --line: #e2e8f0;
+    --bg: #f8fafc;
+    --crm: #6366f1;
+    --crm-light: #eef2ff;
+    --ok: #10b981;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --card: 0 1px 2px rgba(15,23,42,.04), 0 4px 16px rgba(15,23,42,.06);
+    --radius: 16px;
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    color: var(--ink);
+    background:
+      radial-gradient(1200px 600px at 100% -10%, rgba(34,158,217,.06), transparent 55%),
+      radial-gradient(900px 500px at -10% 110%, rgba(99,102,241,.05), transparent 55%),
+      var(--bg);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 20px 40px; }
+
+  /* ── Title bar ───────────────────────────────────────────── */
+  .masthead { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .masthead .mark {
+    width: 38px; height: 38px; border-radius: 11px; flex: 0 0 auto;
+    background: linear-gradient(180deg, #2aa7e0, #1f93cf);
+    display: grid; place-items: center;
+    box-shadow: 0 6px 20px -6px rgba(34,158,217,.6);
+  }
+  .masthead h1 { font-size: 17px; margin: 0; font-weight: 700; letter-spacing: -.01em; }
+  .masthead p { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-soft); }
+
+  /* ── Layout ──────────────────────────────────────────────── */
+  .player { display: grid; grid-template-columns: 236px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 880px) { .player { grid-template-columns: 1fr; } }
+
+  /* ── Chapter rail ────────────────────────────────────────── */
+  .rail {
+    background: #fff; border: 1px solid rgba(226,232,240,.8); border-radius: var(--radius);
+    box-shadow: var(--card); padding: 8px; max-height: 560px; overflow-y: auto;
+  }
+  @media (max-width: 880px) { .rail { max-height: 180px; } }
+  .rail-head {
+    font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--muted); padding: 8px 10px 6px;
+  }
+  .chap {
+    display: flex; gap: 9px; align-items: flex-start; width: 100%; text-align: left;
+    background: none; border: 0; cursor: pointer; font-family: inherit;
+    padding: 7px 10px; border-radius: 10px; color: var(--ink-soft);
+    font-size: 12.5px; line-height: 1.35; transition: background .15s, color .15s;
+  }
+  .chap:hover { background: #f1f5f9; }
+  .chap .n {
+    flex: 0 0 auto; width: 18px; height: 18px; border-radius: 6px; margin-top: 1px;
+    background: #eef2f7; color: var(--muted);
+    font-size: 10px; font-weight: 700; display: grid; place-items: center;
+  }
+  .chap[aria-current="true"] { background: var(--tg-light); color: var(--tg-dark); font-weight: 600; }
+  .chap[aria-current="true"] .n { background: var(--tg); color: #fff; }
+  .chap.done .n { background: #d1fae5; color: #047857; }
+
+  /* ── Stage ───────────────────────────────────────────────── */
+  .stage-wrap {
+    background: #fff; border: 1px solid rgba(226,232,240,.8); border-radius: var(--radius);
+    box-shadow: var(--card); overflow: hidden;
+  }
+  .stage {
+    position: relative; aspect-ratio: 16 / 9; min-height: 340px;
+    background: linear-gradient(180deg, #fcfdff, #f6f9fc);
+    overflow: hidden;
+  }
+  /* Narrow screens: drop the fixed 16:9 frame and let the stage grow with the
+     chapter, so a stacked scene is never clipped. */
+
+  /* overflow-y is a safety net: at very short viewports a dense chapter scrolls
+     instead of having its last line clipped. */
+  .scene { position: absolute; inset: 0; padding: 22px 26px; display: flex; flex-direction: column; overflow-y: auto; }
+  .scene-head { margin-bottom: 14px; }
+  .scene-kicker {
+    font-size: 10.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--tg); margin-bottom: 5px;
+  }
+  .scene-title { font-size: 20px; font-weight: 700; letter-spacing: -.02em; margin: 0; }
+  @media (max-width: 640px) { .scene-title { font-size: 17px; } }
+  .scene-body { flex: 1; min-height: 0; display: flex; }
+  /* Every scene's root block fills the remaining height and stacks its rows. */
+  .scene-body > div { width: 100%; display: flex; flex-direction: column; min-height: 0; }
+  .scene-body > .cols { flex-direction: row; }
+  @media (max-width: 640px) { .scene-body > .cols { flex-direction: column; } }
+
+  /* ── Caption strip ───────────────────────────────────────── */
+  .caption {
+    border-top: 1px solid var(--line); background: #fff;
+    padding: 12px 18px; font-size: 13px; color: var(--ink-soft); line-height: 1.5;
+    min-height: 62px; display: block;
+  }
+  .caption b { color: var(--ink); font-weight: 600; }
+  .caption code, .k {
+    font-family: var(--mono); font-size: 11.5px; background: #f1f5f9;
+    padding: 1.5px 5px; border-radius: 5px; color: #334155; border: 1px solid #e8edf3;
+  }
+
+  /* ── Controls ────────────────────────────────────────────── */
+  .controls { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .ctl {
+    width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line);
+    background: #fff; cursor: pointer; display: grid; place-items: center; color: var(--ink-soft);
+    transition: background .15s, border-color .15s;
+  }
+  .ctl:hover { background: #f8fafc; border-color: #cbd5e1; }
+  .ctl.primary { background: linear-gradient(180deg, #2aa7e0, #1f93cf); border-color: transparent; color: #fff; }
+  .track { flex: 1; height: 5px; border-radius: 99px; background: #eef2f7; overflow: hidden; }
+  .bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--tg), #4fb9e8); border-radius: 99px; }
+  .count { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; }
+
+  /* ── Scene primitives ────────────────────────────────────── */
+  .cols { display: flex; gap: 18px; width: 100%; align-items: stretch; flex: 1; min-height: 0; }
+  @media (max-width: 640px) { .cols { flex-direction: column; gap: 12px; } }
+  .col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+  .pane {
+    flex: 1; border-radius: 13px; border: 1px solid var(--line); background: #fff;
+    overflow: hidden; display: flex; flex-direction: column; min-height: 0;
+  }
+  .pane-head {
+    padding: 7px 11px; font-size: 11px; font-weight: 700; display: flex; align-items: center; gap: 7px;
+    border-bottom: 1px solid var(--line); flex: 0 0 auto;
+  }
+  .pane-head .dot { width: 7px; height: 7px; border-radius: 99px; }
+  .pane.tg .pane-head { background: var(--tg-light); color: var(--tg-dark); }
+  .pane.tg .pane-head .dot { background: var(--tg); }
+  .pane.crm .pane-head { background: var(--crm-light); color: #4338ca; }
+  .pane.crm .pane-head .dot { background: var(--crm); }
+  .pane-body { padding: 10px; display: flex; flex-direction: column; gap: 7px; overflow: hidden; flex: 1; min-height: 0; }
+
+  .bub {
+    max-width: 86%; padding: 7px 10px; border-radius: 12px; font-size: 12px; line-height: 1.4;
+    border: 1px solid var(--line); background: #f8fafc; align-self: flex-start;
+  }
+  .bub.out { align-self: flex-end; background: var(--tg); color: #fff; border-color: transparent; }
+  .bub.crm-out { align-self: flex-end; background: var(--crm); color: #fff; border-color: transparent; }
+  .bub .who { display: block; font-size: 9.5px; font-weight: 700; opacity: .65; margin-bottom: 2px; letter-spacing: .03em; text-transform: uppercase; }
+  .bub.mono { font-family: var(--mono); font-size: 11px; }
+
+  .arrow {
+    flex: 0 0 34px; display: grid; place-items: center; color: var(--tg); font-size: 19px;
+  }
+  @media (max-width: 640px) { .arrow { flex: 0 0 24px; transform: rotate(90deg); } }
+
+  /* Field table (contact custom fields) */
+  .fields { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .fields td { padding: 5px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  .fields td:first-child { color: var(--ink-soft); white-space: nowrap; width: 46%; }
+  .fields td:last-child { font-family: var(--mono); font-size: 11px; color: var(--ink); }
+  .fields tr:last-child td { border-bottom: 0; }
+  .fields .empty { color: var(--muted); font-family: var(--font); }
+
+  /* Chip grid (triggers / actions) */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+  .chip {
+    font-size: 11px; padding: 4px 9px; border-radius: 99px; border: 1px solid var(--line);
+    background: #fff; color: var(--ink-soft); white-space: nowrap;
+  }
+  .chip.t { background: var(--tg-light); border-color: #bfe6f7; color: var(--tg-dark); font-weight: 600; }
+  .chip.a { background: #f5f3ff; border-color: #ddd6fe; color: #6d28d9; font-weight: 600; }
+
+  /* Step list */
+  .steps { display: flex; flex-direction: column; gap: 9px; width: 100%; }
+  .step {
+    display: flex; gap: 10px; align-items: flex-start; padding: 8px 11px;
+    border: 1px solid var(--line); border-radius: 11px; background: #fff; font-size: 12.5px; line-height: 1.4;
+  }
+  .step .idx {
+    flex: 0 0 auto; width: 20px; height: 20px; border-radius: 7px; background: var(--tg); color: #fff;
+    font-size: 10.5px; font-weight: 700; display: grid; place-items: center; margin-top: 1px;
+  }
+  .step.alt .idx { background: var(--crm); }
+  .step.no .idx { background: var(--muted); }
+  .step b { font-weight: 600; }
+  .step .sub { display: block; color: var(--ink-soft); font-size: 11.5px; margin-top: 2px; }
+
+  .note {
+    margin-top: 10px; padding: 9px 12px; border-radius: 11px; font-size: 11.5px; line-height: 1.5;
+    background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+  }
+  .note.info { background: var(--tg-light); border-color: #bfe6f7; color: var(--tg-dark); }
+  .note b { font-weight: 700; }
+
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--ink-soft); margin-top: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; font-style: normal; }
+
+  /* ── Animation helpers ───────────────────────────────────── */
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes popin { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+  @keyframes slideL { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+  @keyframes slideR { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+  @keyframes flash { 0% { background: #fff7ed; } 100% { background: transparent; } }
+
+  .a   { animation: rise .45s cubic-bezier(.22,1,.36,1) var(--d, 0s) both; }
+  .a-p { animation: popin .4s cubic-bezier(.22,1,.36,1) var(--d, 0s) both; }
+  .a-l { animation: slideL .45s cubic-bezier(.22,1,.36,1) var(--d, 0s) both; }
+  .a-r { animation: slideR .45s cubic-bezier(.22,1,.36,1) var(--d, 0s) both; }
+  .pulsing { animation: pulse 1.6s ease-in-out infinite; }
+  .hl { animation: flash 1.6s ease-out var(--d, 0s) both; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .a, .a-p, .a-l, .a-r, .hl { animation-duration: .01ms !important; }
+    .pulsing { animation: none; }
+  }
+
+  .footnote { margin-top: 14px; font-size: 11px; color: var(--muted); line-height: 1.6; }
+
+  /* ── Phone layout ────────────────────────────────────────
+     Everything above lays the stage out as a fixed 16:9 frame built from flex
+     rows. On a phone that frame is too short for a stacked scene, so the scene
+     falls back to normal block flow and the stage grows to fit the chapter.
+     This block must stay LAST: it overrides the desktop rules by source order. */
+  @media (max-width: 640px) {
+    .stage { aspect-ratio: auto; min-height: 0; }
+    .scene { position: relative; inset: auto; padding: 18px 16px; overflow: visible; display: block; }
+    .scene-body, .scene-body > div, .scene-body > .cols { display: block; }
+    .cols { display: flex; flex-direction: column; flex: none; min-height: 0; }
+    .col { display: block; flex: none; }
+    .pane { flex: none; }
+    .pane-body { flex: none; min-height: 72px; }
+    .steps { margin-top: 12px; }
+    .rail { max-height: 168px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <div class="mark" aria-hidden="true">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="#fff"><path d="M21.9 4.3 18.7 19.4c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.1l-4.8-1.5c-1-.3-1.1-1 .2-1.5l18.8-7.3c.9-.3 1.6.2 1.5 1.5z"/></svg>
+    </div>
+    <div>
+      <h1>How the Telegram Message Connector works</h1>
+      <p>Twelve short chapters. Plays automatically — pause or jump to any chapter.</p>
+    </div>
+  </div>
+
+  <div class="player">
+    <nav class="rail" id="rail" aria-label="Chapters">
+      <div class="rail-head">Chapters</div>
+    </nav>
+
+    <div class="stage-wrap">
+      <div class="stage" id="stage" role="region" aria-live="polite" aria-label="Explainer"></div>
+      <div class="caption" id="caption"></div>
+      <div class="controls">
+        <button class="ctl" id="prev" title="Previous chapter" aria-label="Previous chapter">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+        </button>
+        <button class="ctl primary" id="play" title="Pause" aria-label="Pause">
+          <svg id="playIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>
+        </button>
+        <button class="ctl" id="next" title="Next chapter" aria-label="Next chapter">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 6l8.5 6L6 18z"/></svg>
+        </button>
+        <div class="track"><div class="bar" id="bar"></div></div>
+        <div class="count" id="count">1/12</div>
+      </div>
+    </div>
+  </div>
+
+  <p class="footnote">
+    Every field name, message format and rule shown here is taken from the connector's own code.
+    Where behaviour differs between a <b>bot</b> connection and a <b>phone account</b> connection, the chapter says so.
+  </p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* Shorthand helpers for building scene markup. */
+  var d = function (n) { return 'style="--d:' + n + 's"'; };
+
+  function pane(kind, title, inner) {
+    return '<div class="pane ' + kind + '">' +
+             '<div class="pane-head"><span class="dot"></span>' + title + '</div>' +
+             '<div class="pane-body">' + inner + '</div>' +
+           '</div>';
+  }
+
+  function head(kicker, title) {
+    return '<div class="scene-head"><div class="scene-kicker">' + kicker + '</div>' +
+           '<h2 class="scene-title">' + title + '</h2></div>';
+  }
+
+  function scene(kicker, title, body) {
+    return '<div class="scene">' + head(kicker, title) + '<div class="scene-body">' + body + '</div></div>';
+  }
+
+  var ARROW = '<div class="arrow a-p" ' + d(0.9) + '>&#10142;</div>';
+
+  /* ════════════════════════════════════════════════════════════
+     CHAPTERS
+     ════════════════════════════════════════════════════════════ */
+  var CHAPTERS = [
+
+  /* 1 ─────────────────────────────────────────────────────── */
+  {
+    title: 'What the connector does',
+    ms: 9000,
+    caption: 'Telegram becomes another channel in your CRM conversation. You connect a <b>bot</b> (a BotFather token), a <b>phone account</b> (your own Telegram account, by phone number or QR login), or both.',
+    html: scene('Overview', 'One Telegram inbox, inside your CRM',
+      '<div style="width:100%">' +
+        '<div class="cols" style="height:100%">' +
+          '<div class="col a-l" ' + d(0.1) + '>' +
+            pane('tg', 'Telegram',
+              '<div class="bub">Hi, is anyone there?</div>' +
+              '<div class="bub out">Yes — how can we help?</div>') +
+          '</div>' +
+          ARROW +
+          '<div class="col a-r" ' + d(0.5) + '>' +
+            pane('crm', 'CRM conversation',
+              '<div class="bub"><span class="who">Inbound</span>Hi, is anyone there?</div>' +
+              '<div class="bub crm-out"><span class="who">Outbound</span>Yes — how can we help?</div>') +
+          '</div>' +
+        '</div>' +
+        '<div class="steps" style="margin-top:12px">' +
+          '<div class="step a" ' + d(1.3) + '><span class="idx">B</span><div><b>Bot connection</b>' +
+            '<span class="sub">A bot you create in @BotFather. Customers message your branded bot.</span></div></div>' +
+          '<div class="step alt a" ' + d(1.6) + '><span class="idx">P</span><div><b>Phone account connection</b>' +
+            '<span class="sub">Your own Telegram account, linked by phone code or QR. Sends and receives as you.</span></div></div>' +
+        '</div>' +
+      '</div>')
+  },
+
+  /* 2 ─────────────────────────────────────────────────────── */
+  {
+    title: 'A customer messages you',
+    ms: 10000,
+    caption: 'The first message from a new chat creates a GHL contact from the sender\'s Telegram first and last name, tagged <code>telegram</code> and <code>telesync</code>, and the message lands in the conversation.',
+    html: scene('Inbound', 'Telegram &rarr; CRM',
+      '<div style="width:100%">' +
+        '<div class="cols">' +
+          '<div class="col a-l" ' + d(0.1) + '>' +
+            pane('tg', 'Customer in Telegram', '<div class="bub">Do you still have the blue one in stock?</div>') +
+          '</div>' +
+          ARROW +
+          '<div class="col a-r" ' + d(0.9) + '>' +
+            pane('crm', 'CRM',
+              '<div class="bub" style="background:#f0fdf4;border-color:#bbf7d0">' +
+                '<span class="who" style="color:#15803d">Contact created</span>' +
+                'Name from Telegram &middot; tags <span class="k">telegram</span> <span class="k">telesync</span></div>' +
+              '<div class="bub"><span class="who">Inbound</span>Do you still have the blue one in stock?</div>') +
+          '</div>' +
+        '</div>' +
+        '<div class="note info a" ' + d(1.6) + '><b>Telegram never hands over a phone number or an email address.</b> ' +
+          'That is why a new chat starts life as its own contact, named from the Telegram profile &mdash; and why the two ' +
+          'chapters on merging exist.</div>' +
+      '</div>')
+  },
+
+  /* 3 ─────────────────────────────────────────────────────── */
+  {
+    title: 'You reply from the CRM',
+    ms: 11000,
+    caption: 'A reply typed in the CRM goes back out through the connection the contact <b>reached you on</b>, so the conversation stays on the bot or phone they already know. If that connection is no longer available, it falls back to whichever one is active.',
+    html: scene('Outbound', 'CRM &rarr; Telegram',
+      '<div style="width:100%">' +
+        '<div class="cols">' +
+          '<div class="col a-l" ' + d(0.1) + '>' +
+            pane('crm', 'Agent replies in the CRM', '<div class="bub crm-out">Yes — two left. Want me to hold one?</div>') +
+          '</div>' +
+          ARROW +
+          '<div class="col a-r" ' + d(0.9) + '>' +
+            pane('tg', 'Customer in Telegram', '<div class="bub out">Yes — two left. Want me to hold one?</div>') +
+          '</div>' +
+        '</div>' +
+        '<div class="steps" style="margin-top:12px">' +
+          '<div class="step a" ' + d(1.4) + '><span class="idx">1</span><div><b>The connection the contact reached you on</b>' +
+            '<span class="sub">A chat that arrived on your phone account is answered from your phone account.</span></div></div>' +
+          '<div class="step a" ' + d(1.7) + '><span class="idx">2</span><div><b>Otherwise: whichever connection is active</b>' +
+            '<span class="sub">So a reply still goes out after you swap a bot or relink a phone.</span></div></div>' +
+          '<div class="step no a" ' + d(2.0) + '><span class="idx">3</span><div><b>Nothing connected &rarr; the message fails, visibly</b>' +
+            '<span class="sub">It is marked failed in the CRM with the reason, rather than disappearing.</span></div></div>' +
+        '</div>' +
+      '</div>')
+  },
+
+  /* 4 ─────────────────────────────────────────────────────── */
+  {
+    title: 'Replying from the Telegram app',
+    ms: 11000,
+    caption: 'If you answer straight from the Telegram app instead of the CRM, the context is not lost: the reply is written back into the CRM conversation as an outbound message, and fires the <code>telegram_agent_reply</code> trigger — useful for pausing an AI bot the moment a human steps in. <b>Phone-account connections only.</b>',
+    html: scene('Two-way, both directions', 'Reply in Telegram &rarr; still in the CRM',
+      '<div style="width:100%">' +
+        '<div class="cols">' +
+          '<div class="col a-l" ' + d(0.1) + '>' +
+            pane('tg', 'You, in the Telegram app',
+              '<div class="bub">Can I pick it up today?</div>' +
+              '<div class="bub out">Sure — we close at 6.</div>') +
+          '</div>' +
+          ARROW +
+          '<div class="col a-r" ' + d(0.9) + '>' +
+            pane('crm', 'CRM conversation',
+              '<div class="bub"><span class="who">Inbound</span>Can I pick it up today?</div>' +
+              '<div class="bub crm-out hl" ' + d(1.3) + '><span class="who">Outbound &middot; synced back</span>Sure — we close at 6.</div>') +
+          '</div>' +
+        '</div>' +
+        '<div class="note a" ' + d(1.8) + '><b>This works on phone-account connections.</b> ' +
+          'A bot cannot see messages you type yourself in Telegram, so manual replies on a bot connection do not sync back. ' +
+          'Text and media both sync; a sticker syncs as its emoji.</div>' +
+      '</div>')
+  },
+
+  /* 5 ─────────────────────────────────────────────────────── */
+  {
+    title: 'The fields on the contact',
+    ms: 13000,
+    caption: 'The connector creates a custom-field folder called <b>Telegram Message Connector</b> with seven text fields and keeps them current. A brand-new contact gets all seven at once. A contact that existed before the fields did gets a one-time backfill — and only into fields that are still empty, so nothing a person typed is ever overwritten.',
+    html: scene('Contact record', 'Seven custom fields, kept in sync',
+      '<div class="cols" style="width:100%">' +
+        '<div class="col a-l" ' + d(0.1) + '>' +
+          pane('crm', 'Telegram Message Connector',
+            '<table class="fields">' +
+              '<tr class="a" ' + d(0.4) + '><td>Telegram Username</td><td>the @username, if they have one</td></tr>' +
+              '<tr class="a" ' + d(0.5) + '><td>Telegram Chat ID</td><td>the chat this conversation lives in</td></tr>' +
+              '<tr class="a" ' + d(0.6) + '><td>Telegram User ID</td><td>the sender&rsquo;s own account id</td></tr>' +
+              '<tr class="a" ' + d(0.7) + '><td>Telegram Connection</td><td>bot &nbsp;or&nbsp; phone</td></tr>' +
+              '<tr class="a" ' + d(0.8) + '><td>Telegram Bot</td><td>which connection it came through</td></tr>' +
+              '<tr class="a" ' + d(0.9) + '><td>Telegram First Seen</td><td>first message, as a timestamp</td></tr>' +
+              '<tr class="a" ' + d(1.0) + '><td>Telegram Last Message At</td><td>most recent message</td></tr>' +
+            '</table>') +
+        '</div>' +
+        '<div class="col a-r" ' + d(0.6) + '>' +
+          '<div class="steps">' +
+            '<div class="step"><span class="idx">1</span><div><b>New contact</b>' +
+              '<span class="sub">All seven filled the moment the first message arrives.</span></div></div>' +
+            '<div class="step alt"><span class="idx">2</span><div><b>Existing contact, fields blank</b>' +
+              '<span class="sub">One-time backfill on their next message. Only empty fields are written.</span></div></div>' +
+            '<div class="step no"><span class="idx">3</span><div><b>Afterwards</b>' +
+              '<span class="sub">Username and Last Message At refresh at most once a day, so there is no cost per message.</span></div></div>' +
+          '</div>' +
+          '<div class="note info" style="margin-top:10px">Chat ID and User ID are the same number in a one-to-one chat. ' +
+            'In a group, the Chat ID is the group and the User ID is the person.</div>' +
+        '</div>' +
+      '</div>')
+  },
+
+  /* 6 ─────────────────────────────────────────────────────── */
+  {
+    title: 'Merging: sharing a phone number',
+    ms: 12000,
+    caption: 'A Telegram chat starts with no phone number, so it creates its own contact. If the customer taps Telegram\'s <b>share my phone number</b> button and that number already belongs to another contact, this chat is re-pointed to that contact — the conversation continues on the record you already had.',
+    html: scene('Contact merging — 1 of 2', 'They share their phone number',
+      '<div style="width:100%">' +
+        '<div class="cols">' +
+          '<div class="col a-l" ' + d(0.1) + '>' +
+            pane('tg', 'Telegram',
+              '<div class="bub out">Can you look up my account?</div>' +
+              '<div class="bub mono a" ' + d(0.8) + '>&#128100; shared contact card<br>&middot; their own number</div>') +
+          '</div>' +
+          ARROW +
+          '<div class="col a-r" ' + d(1.1) + '>' +
+            pane('crm', 'CRM',
+              '<div class="bub" style="background:#f0fdf4;border-color:#bbf7d0"><span class="who" style="color:#15803d">Existing contact found by phone</span>' +
+              'Future Telegram messages route to this record.</div>') +
+          '</div>' +
+        '</div>' +
+        '<div class="steps" style="margin-top:12px">' +
+          '<div class="step a" ' + d(1.6) + '><span class="idx">&#10003;</span><div><b>A different contact already has that number</b>' +
+            '<span class="sub">This chat is linked to it. Everything from here lands on the record you already had.</span></div></div>' +
+          '<div class="step no a" ' + d(1.9) + '><span class="idx">&ndash;</span><div><b>No contact has that number</b>' +
+            '<span class="sub">The number is simply saved onto the contact the chat already created.</span></div></div>' +
+        '</div>' +
+        '<div class="note a" ' + d(2.2) + '>Only a card the customer shares for <b>themselves</b> counts. ' +
+          'Forwarding someone else&rsquo;s contact card does not merge anything.</div>' +
+      '</div>')
+  },
+
+  /* 7 ─────────────────────────────────────────────────────── */
+  {
+    title: 'Merging: typing a phone or email',
+    ms: 15000,
+    caption: 'There is no command and no special wording. The customer just <b>sends a message containing their phone number or email address</b> — on its own or in a sentence. The connector looks for an existing contact by phone first, then by email, and re-points the chat to it.',
+    html: scene('Contact merging — 2 of 2', 'They type a phone number or an email',
+      '<div style="width:100%">' +
+        '<div class="cols">' +
+          '<div class="col a-l" ' + d(0.1) + '>' +
+            pane('tg', 'What the customer sends',
+              '<div class="bub">+1 415 555 0132</div>' +
+              '<div class="bub a" ' + d(0.5) + '>sam@example.com</div>' +
+              '<div class="bub a" ' + d(0.8) + '>my email is sam@example.com if that helps</div>') +
+          '</div>' +
+          ARROW +
+          '<div class="col a-r" ' + d(1.2) + '>' +
+            '<div class="steps">' +
+              '<div class="step"><span class="idx">1</span><div><b>Look for a contact with that phone</b></div></div>' +
+              '<div class="step"><span class="idx">2</span><div><b>If none, look for one with that email</b></div></div>' +
+              '<div class="step alt"><span class="idx">3</span><div><b>Found a different contact &rarr; merge</b>' +
+                '<span class="sub">This chat and every later message route to that record.</span></div></div>' +
+              '<div class="step no"><span class="idx">4</span><div><b>Found nothing &rarr; fill in the blanks</b>' +
+                '<span class="sub">Written onto the current contact &mdash; only if that field is empty.</span></div></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="note a" ' + d(2.0) + '><b>What counts as a number.</b> ' +
+          'The first number in the message that looks like a real phone, 8&ndash;15 digits once punctuation is stripped. ' +
+          'A number without a country code is only usable if a default country code is configured for the installation. ' +
+          'The first email address in the message is used, lower-cased.</div>' +
+      '</div>')
+  },
+
+  /* 8 ─────────────────────────────────────────────────────── */
+  {
+    title: 'What merging does not do',
+    ms: 11000,
+    caption: 'Merging re-points the <b>conversation</b>, it does not delete or combine records. The contact the chat created first stays where it is — the connector will not destroy data on your behalf. Tidying up the leftover record is a deliberate step you take in the CRM.',
+    html: scene('Important', 'Merging routes — it does not delete',
+      '<div style="width:100%">' +
+        '<div class="cols">' +
+          '<div class="col a-l" ' + d(0.1) + '>' +
+            pane('crm', 'The contact the chat created',
+              '<div class="bub" style="background:#f8fafc">Still there, untouched.<br>No new messages route here.</div>') +
+          '</div>' +
+          '<div class="arrow a-p" ' + d(0.8) + '>&#10142;</div>' +
+          '<div class="col a-r" ' + d(1.0) + '>' +
+            pane('crm', 'The contact it merged into',
+              '<div class="bub" style="background:#f0fdf4;border-color:#bbf7d0">Receives this message and all future ones.</div>') +
+          '</div>' +
+        '</div>' +
+        '<div class="note a" ' + d(1.5) + '>There is one more way a merge happens: if your location does not allow duplicate contacts and the ' +
+          'typed number already belongs to someone else, the CRM rejects the update &mdash; and the connector links the chat to ' +
+          'that contact instead of failing.</div>' +
+      '</div>')
+  },
+
+  /* 9 ─────────────────────────────────────────────────────── */
+  {
+    title: 'Contacts you add by hand',
+    ms: 10000,
+    caption: 'You can also message a Telegram contact you created manually. Fill in <b>Telegram Chat ID</b> on the contact — optionally Telegram Bot and Telegram Connection to pick which connection to send through — and the first message you send builds the link automatically.',
+    html: scene('Manual contacts', 'Start a chat from a contact you typed in',
+      '<div style="width:100%">' +
+        '<div class="cols">' +
+          '<div class="col a-l" ' + d(0.1) + '>' +
+            pane('crm', 'Contact added manually in the CRM',
+              '<table class="fields">' +
+                '<tr><td>Telegram Chat ID</td><td>required</td></tr>' +
+                '<tr><td>Telegram Bot</td><td class="empty">optional — which connection</td></tr>' +
+                '<tr><td>Telegram Connection</td><td class="empty">optional — bot or phone</td></tr>' +
+              '</table>') +
+          '</div>' +
+          ARROW +
+          '<div class="col a-r" ' + d(1.0) + '>' +
+            pane('tg', 'Telegram', '<div class="bub out">Your first outbound message sends, and the link is remembered.</div>') +
+          '</div>' +
+        '</div>' +
+        '<div class="note a" ' + d(1.5) + '>Without a Chat ID there is nothing to send to, and the message is marked failed with ' +
+          '<b>No Telegram chat mapped</b>. The Chat ID must be a number.</div>' +
+      '</div>')
+  },
+
+  /* 10 ────────────────────────────────────────────────────── */
+  {
+    title: 'Media and special messages',
+    ms: 13000,
+    caption: 'Photos, videos, voice notes, audio, documents and GIFs travel in both directions and are stored in the CRM, so the link never expires. Things Telegram sends with no text at all — a location, a venue, a shared contact, a poll, a dice roll — are written out in words instead of arriving blank.',
+    html: scene('Content', 'Media, and messages that have no text',
+      '<div style="width:100%">' +
+      '<div class="cols">' +
+        '<div class="col a-l" ' + d(0.1) + '>' +
+          pane('tg', 'Sent in Telegram',
+            '<div class="bub">&#128247; Photo</div>' +
+            '<div class="bub a" ' + d(0.4) + '>&#128205; Location</div>' +
+            '<div class="bub a" ' + d(0.6) + '>&#128202; Poll</div>' +
+            '<div class="bub a" ' + d(0.8) + '>&#128516; Sticker</div>') +
+        '</div>' +
+        ARROW +
+        '<div class="col a-r" ' + d(1.0) + '>' +
+          pane('crm', 'How it reads in the CRM',
+            '<div class="bub mono">attachment, stored in the CRM</div>' +
+            '<div class="bub mono a" ' + d(1.2) + '>[Location] https://maps.google.com/?q=&hellip;</div>' +
+            '<div class="bub mono a" ' + d(1.4) + '>[Poll] question<br>- option<br>- option</div>' +
+            '<div class="bub mono a" ' + d(1.6) + '>&#128516; (sticker)</div>') +
+        '</div>' +
+      '</div>' +
+      '<div class="note a" ' + d(2.0) + '>' +
+        'Bots cannot download files over <b>20 MB</b> — those arrive as a short note saying the file was too large, rather than silently vanishing. ' +
+        'An edited message re-syncs with an <b>[Edited]</b> prefix.</div>' +
+      '</div>')
+  },
+
+  /* 11 ────────────────────────────────────────────────────── */
+  {
+    title: 'Workflow triggers and actions',
+    ms: 14000,
+    caption: 'Telegram events start CRM workflows, and workflows can act back on Telegram — twelve triggers and thirteen actions.',
+    html: scene('Automation', 'Twelve triggers, thirteen actions',
+      '<div style="width:100%">' +
+      '<div class="cols">' +
+        '<div class="col a-l" ' + d(0.1) + '>' +
+          pane('tg', 'Triggers',
+            '<div class="chips">' +
+              ['New Message Received','New Subscriber','Bot Command','Media Received','Contact Reactivated','Message Failed',
+               'Button Clicked','Message Edited','Member Joined','Member Left','Bot Blocked','Bot Unblocked']
+              .map(function (t, i) { return '<span class="chip t a-p" style="--d:' + (0.2 + i * 0.06) + 's">' + t + '</span>'; }).join('') +
+            '</div>') +
+        '</div>' +
+        '<div class="col a-r" ' + d(0.5) + '>' +
+          pane('crm', 'Actions',
+            '<div class="chips">' +
+              ['Send Message','Send with Buttons','Send via Phone','Send to Group','React with Emoji','Forward Message',
+               'Pin Message','Edit Message','Delete Message','Generate Invite Link','Edit Group Permissions',
+               'Remove from Group','Answer Callback']
+              .map(function (t, i) { return '<span class="chip a a-p" style="--d:' + (0.6 + i * 0.06) + 's">' + t + '</span>'; }).join('') +
+            '</div>') +
+        '</div>' +
+      '</div>' +
+      '<div class="note info a" ' + d(1.6) + '>Answering from the Telegram app fires its own trigger as well &mdash; see ' +
+        '<b>Replying from the Telegram app</b>. It is the usual way to pause an AI bot the moment a person takes over.</div>' +
+      '</div>')
+  },
+
+  /* 12 ────────────────────────────────────────────────────── */
+  {
+    title: 'When things go wrong',
+    ms: 13000,
+    caption: 'The connector is built so a message is not lost to a hiccup: duplicates are ignored, a phone connection writes each incoming message down before processing it and retries if something fails, and a deleted contact is rebuilt rather than looping forever.',
+    html: scene('Reliability', 'Duplicates, retries, and failures you can see',
+      '<div style="width:100%">' +
+        '<div class="steps">' +
+          '<div class="step a" ' + d(0.2) + '><span class="idx">&#10003;</span><div><b>The same message is never synced twice</b>' +
+            '<span class="sub">Telegram can re-deliver an update; a repeat is recognised and skipped.</span></div></div>' +
+          '<div class="step a" ' + d(0.5) + '><span class="idx">&#10003;</span><div><b>Phone messages are written down first, then processed</b>' +
+            '<span class="sub">If processing fails it stays queued and is retried, instead of disappearing.</span></div></div>' +
+          '<div class="step a" ' + d(0.8) + '><span class="idx">&#10003;</span><div><b>Deleted the CRM contact? It is recreated</b>' +
+            '<span class="sub">The stale link is dropped and a fresh contact is made on the next message.</span></div></div>' +
+          '<div class="step alt a" ' + d(1.1) + '><span class="idx">!</span><div><b>A failed send says why, in the CRM</b>' +
+            '<span class="sub">No chat mapped, no connection available, or an expired phone session that needs reconnecting.</span></div></div>' +
+          '<div class="step no a" ' + d(1.4) + '><span class="idx">!</span><div><b>A bot that stops responding needs reconnecting</b>' +
+            '<span class="sub">Its card in Connections says so, and inbound resumes once it is reconnected.</span></div></div>' +
+        '</div>' +
+      '</div>')
+  }
+  ];
+
+  /* ════════════════════════════════════════════════════════════
+     PLAYER
+     ════════════════════════════════════════════════════════════ */
+  var stage   = document.getElementById('stage');
+  var caption = document.getElementById('caption');
+  var rail    = document.getElementById('rail');
+  var bar     = document.getElementById('bar');
+  var count   = document.getElementById('count');
+  var playBtn = document.getElementById('play');
+  var playIcon= document.getElementById('playIcon');
+
+  var ICON_PLAY  = '<path d="M8 5v14l11-7z"/>';
+  var ICON_PAUSE = '<path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/>';
+
+  var idx = 0, playing = true, t0 = 0, raf = null;
+
+  /* Chapter rail */
+  CHAPTERS.forEach(function (c, i) {
+    var b = document.createElement('button');
+    b.className = 'chap';
+    b.type = 'button';
+    b.innerHTML = '<span class="n">' + (i + 1) + '</span><span>' + c.title + '</span>';
+    b.addEventListener('click', function () { go(i, true); });
+    rail.appendChild(b);
+  });
+  var chapBtns = rail.querySelectorAll('.chap');
+
+  function render() {
+    var c = CHAPTERS[idx];
+    stage.innerHTML = c.html;
+    caption.innerHTML = c.caption;
+    count.textContent = (idx + 1) + '/' + CHAPTERS.length;
+    for (var i = 0; i < chapBtns.length; i++) {
+      chapBtns[i].setAttribute('aria-current', i === idx ? 'true' : 'false');
+      chapBtns[i].classList.toggle('done', i < idx);
+    }
+    var active = chapBtns[idx];
+    if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
+  }
+
+  function go(i, fromClick) {
+    idx = (i + CHAPTERS.length) % CHAPTERS.length;
+    render();
+    t0 = performance.now();
+    bar.style.width = '0%';
+    if (fromClick && !playing) { setPlaying(true); }
+  }
+
+  function tick(now) {
+    if (!playing) return;
+    var span = CHAPTERS[idx].ms;
+    var p = Math.min(1, (now - t0) / span);
+    bar.style.width = (p * 100).toFixed(2) + '%';
+    if (p >= 1) {
+      if (idx === CHAPTERS.length - 1) { setPlaying(false); bar.style.width = '100%'; return; }
+      go(idx + 1);
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  function setPlaying(on) {
+    playing = on;
+    playIcon.innerHTML = on ? ICON_PAUSE : ICON_PLAY;
+    playBtn.title = on ? 'Pause' : 'Play';
+    playBtn.setAttribute('aria-label', playBtn.title);
+    if (on) {
+      // Resume from where the bar currently sits.
+      var pct = parseFloat(bar.style.width) || 0;
+      if (pct >= 100) { go(0); }
+      else { t0 = performance.now() - (pct / 100) * CHAPTERS[idx].ms; }
+      raf = requestAnimationFrame(tick);
+    } else if (raf) {
+      cancelAnimationFrame(raf);
+      raf = null;
+    }
+  }
+
+  playBtn.addEventListener('click', function () { setPlaying(!playing); });
+  document.getElementById('next').addEventListener('click', function () { go(idx + 1); });
+  document.getElementById('prev').addEventListener('click', function () { go(idx - 1); });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') { go(idx + 1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft') { go(idx - 1); e.preventDefault(); }
+    else if (e.key === ' ') { setPlaying(!playing); e.preventDefault(); }
+  });
+
+  // Pause while the page is hidden, so a backgrounded iframe does not race ahead.
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && playing) setPlaying(false);
+  });
+
+  go(0);
+  setPlaying(true);
+})();
+</script>
+</body>
+</html>

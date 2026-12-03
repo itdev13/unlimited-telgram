@@ -219,6 +219,11 @@ const en = {
   'support.submitButton': 'Submit Support Ticket',
   'support.emailDirect': 'Prefer to email us directly? Reach us at',
 
+  // How it works panel
+  'howto.title': 'How the Telegram Message Connector works',
+  'howto.subtitle': 'A short walkthrough of two-way sync, contact fields and contact merging.',
+  'howto.openFull': 'Open in a new tab',
+
   // Subscription banner
   'subBanner.trialDay': '{days} day left in your free trial',
   'subBanner.trialDays': '{days} days left in your free trial',
@@ -234,6 +239,7 @@ const en = {
 
   // App shell
   'app.tabConnections': 'Connections',
+  'app.tabHowItWorks': 'How it works',
   'app.tabAutomations': 'Automations',
   'app.tabPlans': 'Plans',
   'app.tabSupport': 'Support',
