@@ -550,6 +550,14 @@ function createWebhooksRouter(
         telegramChatId = await contactMappingService.getTelegramChatId(locationId, contactId);
       }
 
+      // No mapping in our DB — the contact may have been added manually in GHL with the
+      // Telegram Chat ID / Connection filled in by hand. Build the mapping from those
+      // custom fields so the send (and future ones) route correctly.
+      if (!telegramChatId) {
+        const hydrated = await contactMappingService.hydrateMappingFromGhlContact(locationId, contactId);
+        if (hydrated?.telegramChatId) telegramChatId = hydrated.telegramChatId;
+      }
+
       if (!telegramChatId) {
         console.error(`No Telegram chat ID found for contact ${contactId} in location ${locationId}`);
         await ghlService.updateMessageStatus(locationId, messageId, 'failed', 'No Telegram chat mapped');

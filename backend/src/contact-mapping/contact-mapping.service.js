@@ -302,6 +302,78 @@ class ContactMappingService {
     return mapping?.telegramChatId || null;
   }
 
+  /**
+   * Build a mapping from the Telegram custom fields on the GHL contact itself.
+   *
+   * Used when someone adds a contact MANUALLY in GHL (or imports one) and fills in the
+   * Telegram Chat ID / Connection fields by hand — there's no mapping in our DB yet, so an
+   * outbound send would fail with "No Telegram chat mapped". We read those fields over the
+   * API, and if a Chat ID is present, create the mapping so this send (and every future
+   * one) routes correctly. Returns the created mapping, or null when the contact has no
+   * usable Telegram Chat ID. Best-effort — never throws.
+   */
+  async hydrateMappingFromGhlContact(locationId, ghlContactId) {
+    try {
+      const contact = await this.ghlService.getContact(locationId, ghlContactId);
+      if (!contact) return null;
+
+      // Resolve our Telegram custom-field IDs so we can read values back by id (GHL returns
+      // custom fields keyed by id). Fall back to key matching if ids aren't resolvable.
+      const idMap = await this.ghlService.getTelegramFieldIds(locationId).catch(() => ({}));
+      const cf = contact.customFields || contact.customField || [];
+      const valueFor = (key) => {
+        const id = idMap[key];
+        for (const f of cf) {
+          const fid = f.id || f.customFieldId;
+          const fkey = (f.fieldKey || f.key || '').replace(/^contact\./, '');
+          if ((id && fid === id) || (fkey && fkey === key)) {
+            return f.value ?? f.fieldValue ?? f.field_value ?? '';
+          }
+        }
+        return '';
+      };
+
+      const rawChatId = String(valueFor('telegram_chat_id') || '').trim();
+      if (!rawChatId) return null;
+      const chatId = Number(rawChatId);
+      if (Number.isNaN(chatId)) {
+        console.warn(`[Outbound] Manual contact ${ghlContactId} has non-numeric Telegram Chat ID "${rawChatId}" in ${locationId}`);
+        return null;
+      }
+
+      const connectionId = String(valueFor('telegram_bot') || '').trim();
+      const source = String(valueFor('telegram_connection') || '').trim() === 'phone' ? 'phone' : 'bot';
+      const username = String(valueFor('telegram_username') || '').trim();
+      const userIdRaw = String(valueFor('telegram_user_id') || '').trim();
+      const telegramUserId = userIdRaw && !Number.isNaN(Number(userIdRaw)) ? Number(userIdRaw) : chatId;
+
+      // Upsert so a retried send doesn't create duplicates. Keyed on (locationId, chatId)
+      // to respect the unique index; set the contact id and connection routing fields.
+      await ContactMapping.updateOne(
+        { locationId, telegramChatId: chatId },
+        {
+          $set: {
+            locationId,
+            telegramChatId: chatId,
+            telegramUserId,
+            ghlContactId,
+            telegramUsername: username || undefined,
+            telegramFirstName: contact.firstName || contact.contactName || username || 'Telegram contact',
+            source,
+            ...(connectionId ? { connectionId, lastConnectionId: connectionId } : {}),
+          },
+        },
+        { upsert: true },
+      );
+
+      console.log(`[Outbound] Hydrated mapping from manual GHL contact ${ghlContactId} → chat ${chatId} (connection ${connectionId || 'none'}) in ${locationId}`);
+      return ContactMapping.findOne({ locationId, telegramChatId: chatId });
+    } catch (err) {
+      console.warn(`[Outbound] hydrateMappingFromGhlContact failed for ${ghlContactId} in ${locationId} (continuing): ${err.message}`);
+      return null;
+    }
+  }
+
   async getContactMapping(locationId, ghlContactId) {
     return ContactMapping.findOne({ locationId, ghlContactId });
   }
