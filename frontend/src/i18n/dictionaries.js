@@ -236,6 +236,9 @@ const en = {
   'subBanner.paymentFailed': 'Your last payment failed. Update billing to keep messages syncing.',
   'subBanner.choosePlan': 'Choose a plan to connect bots & phones and sync Telegram with your CRM.',
   'subBanner.seePlans': 'See plans',
+  'subBanner.trialExpiredTitle': 'Your free trial has ended',
+  'subBanner.trialExpiredBody': 'Subscribe to a plan to reconnect your bots & phones and keep syncing Telegram with your CRM.',
+  'subBanner.resubscribe': 'Subscribe',
 
   // App shell
   'app.tabConnections': 'Connections',

@@ -140,12 +140,23 @@ class SubscriptionService {
       trialDaysLeft = Math.max(0, Math.ceil((new Date(sub.trialEndsAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
     }
 
+    // Trial *expired* = they had a trial (trialEndsAt set, now in the past) but are no longer
+    // entitled and never converted to paying. Lets the UI say "your trial ended" and send them
+    // to billing, instead of the generic "subscribe" shown to someone who never started a trial.
+    const trialExpired =
+      !entitled &&
+      !!sub?.trialEndsAt &&
+      new Date(sub.trialEndsAt).getTime() <= Date.now() &&
+      sub.status !== 'active';
+
     return {
       entitled,
       required: this.required,
       status: sub?.status || 'inactive',
       isTrial,
       trialDaysLeft,
+      trialExpired,
+      trialEndsAt: sub?.trialEndsAt || null,
       plan: sub
         ? { name: sub.planName, priceUsd: sub.priceUsd, connectionLimit: sub.connectionLimit }
         : null,
