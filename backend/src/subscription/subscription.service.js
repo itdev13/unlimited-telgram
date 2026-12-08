@@ -94,8 +94,13 @@ class SubscriptionService {
           { upsert: true },
         );
       } else {
-        // Trial already used before → require a paid plan.
-        update.status = 'inactive';
+        // Trial already used before → they're re-installing on a paid plan. We DON'T wait on a
+        // payment webhook: a genuinely failed subscription arrives as UNINSTALL (→ canceled),
+        // so absent that signal we treat a re-install as active/paying. (APP_PAYMENT_STATUS
+        // FAILED still moves it to past_due within GHL's retry window if payment later fails.)
+        update.status = 'active';
+        update.currentPeriodStart = now;
+        update.currentPeriodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
       }
     }
 
